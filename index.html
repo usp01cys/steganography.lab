@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StegoLab — Image Steganography Demo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#12100e',
+              card: '#1c1917',
+              border: '#2e2924',
+              orange: '#f97316',
+              amber: '#f59e0b',
+              emerald: '#10b981',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #12100e;
+      background-image:
+        radial-gradient(at 15% 10%, rgba(249, 115, 22, 0.12) 0px, transparent 50%),
+        radial-gradient(at 85% 90%, rgba(16, 185, 129, 0.10) 0px, transparent 50%);
+      color: #f5f5f4;
+    }
+    .grid-bg {
+      background-size: 32px 32px;
+      background-image:
+        linear-gradient(to right, rgba(68, 64, 60, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(68, 64, 60, 0.25) 1px, transparent 1px);
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #12100e; }
+    ::-webkit-scrollbar-thumb { background: #2e2924; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #44403c; }
+    .canvas-checker {
+      background-image:
+        linear-gradient(45deg, #24201c 25%, transparent 25%),
+        linear-gradient(-45deg, #24201c 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #24201c 75%),
+        linear-gradient(-45deg, transparent 75%, #24201c 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased grid-bg flex flex-col">
+
+  <!-- Toast Notification Container (Replaces alert()) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Header -->
+  <header class="border-b border-stone-800/90 bg-stone-950/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Inline SVG Logo -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500/20 to-emerald-500/20 border border-orange-500/35 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z" />
+            <circle cx="15.75" cy="8.25" r="1.25" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Stego<span class="text-orange-400">Lab</span></h1>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">LSB • Client-Side</span>
+          </div>
+          <p class="text-xs text-stone-400">Interactive Image Steganography &amp; Cybersecurity Lab Demo</p>
+        </div>
+      </div>
+
+      <!-- Creator Badge -->
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <span class="inline-flex items-center gap-1.5 text-xs font-mono px-3 py-1.5 rounded-lg bg-stone-900 border border-stone-700/80 text-stone-300 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Made by <strong class="text-amber-400 font-semibold">Subhan</strong>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Collapsible Explainer Strip: How It Works -->
+    <section class="rounded-2xl border border-stone-800 bg-stone-900/75 backdrop-blur-sm overflow-hidden shadow-lg">
+      <button id="toggle-explainer" type="button" class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-stone-800/40 transition-colors">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-orange-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="font-semibold text-sm text-stone-100">How It Works (LSB Bit-Plane Visualization)</span>
+          <span class="hidden sm:inline text-xs font-mono text-stone-500">Click to expand for live presentation</span>
+        </div>
+        <svg id="explainer-chevron" class="w-5 h-5 text-stone-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <div id="explainer-body" class="hidden border-t border-stone-800/80 px-5 py-5 bg-stone-950/50">
+        <p class="text-sm text-stone-300 mb-4 leading-relaxed">
+          <strong class="text-white">Least Significant Bit (LSB) Steganography</strong> hides secret data inside the last bit of each pixel's Red, Green, and Blue (RGB) channels. Changing the 8th bit shifts a color value by at most <span class="font-mono text-amber-400">±1</span> out of 255 — completely invisible to the human eye!
+        </p>
+
+        <!-- Example Pixel Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+          <div class="rounded-xl bg-stone-900 border border-stone-800 p-4">
+            <div class="text-xs font-mono text-stone-400 uppercase tracking-wider mb-2">1. Original Pixel RGB</div>
+            <div class="space-y-1.5 font-mono text-xs sm:text-sm">
+              <div class="flex justify-between">
+                <span class="text-orange-400">R = 148</span>
+                <span>1001010<span class="text-amber-300 font-bold underline">0</span></span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-emerald-400">G = 211</span>
+                <span>1101001<span class="text-amber-300 font-bold underline">1</span></span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-yellow-400">B = 74</span>
+                <span>0100101<span class="text-amber-300 font-bold underline">0</span></span>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center gap-2">
+              <span class="w-5 h-5 rounded border border-stone-700" style="background-color: rgb(148,211,74);"></span>
+              <span class="text-xs font-mono text-stone-400">rgb(148, 211, 74)</span>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-orange-950/30 border border-orange-500/30 p-4 text-center">
+            <div class="text-xs font-mono text-orange-400 uppercase tracking-wider mb-2">2. Secret Bits to Hide</div>
+            <div class="text-sm text-stone-300 mb-1">Character <span class="font-mono text-white bg-stone-800 px-1.5 py-0.5 rounded">'A'</span> = <span class="font-mono text-emerald-400">01000001</span></div>
+            <div class="text-xs text-stone-400 mb-3">First 3 bits placed into R, G, B LSBs:</div>
+            <div class="inline-flex items-center gap-2 font-mono text-sm">
+              <span class="px-2.5 py-1 rounded bg-stone-900 border border-orange-500/40 text-orange-300">R←0</span>
+              <span class="px-2.5 py-1 rounded bg-stone-900 border border-emerald-500/40 text-emerald-300">G←1</span>
+              <span class="px-2.5 py-1 rounded bg-stone-900 border border-yellow-500/40 text-yellow-300">B←1</span>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-stone-900 border border-emerald-500/30 p-4">
+            <div class="text-xs font-mono text-emerald-400 uppercase tracking-wider mb-2">3. Stego Pixel RGB</div>
+            <div class="space-y-1.5 font-mono text-xs sm:text-sm">
+              <div class="flex justify-between">
+                <span class="text-orange-400">R = 148</span>
+                <span>1001010<span class="text-emerald-400 font-bold underline">0</span> <span class="text-[10px] text-stone-500">(same)</span></span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-emerald-400">G = 211</span>
+                <span>1101001<span class="text-emerald-400 font-bold underline">1</span> <span class="text-[10px] text-stone-500">(same)</span></span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-yellow-400">B = 75</span>
+                <span>0100101<span class="text-amber-400 font-bold underline">1</span> <span class="text-[10px] text-amber-400">(+1)</span></span>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center gap-2">
+              <span class="w-5 h-5 rounded border border-stone-700" style="background-color: rgb(148,211,75);"></span>
+              <span class="text-xs font-mono text-stone-400">rgb(148, 211, 75) — identical!</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 p-3 rounded-lg bg-stone-900/80 border border-stone-800 text-xs font-mono text-stone-400 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span><strong class="text-orange-400">Frame Format:</strong> [4B Magic: <span class="text-white">STEG</span>]</span>
+          <span>[1B Flags: <span class="text-white">0x01=XOR</span>]</span>
+          <span>[4B Length: <span class="text-white">UInt32BE</span>]</span>
+          <span>[Payload Bytes (UTF-8)]</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabs Navigation -->
+    <div class="flex flex-wrap items-center gap-2 border-b border-stone-800 pb-3">
+      <button id="tab-encode" type="button" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2 bg-orange-500/15 text-orange-300 border border-orange-500/40 shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        Encode (Hide Text)
+      </button>
+      <button id="tab-decode" type="button" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2 bg-stone-900 text-stone-400 border border-stone-800 hover:text-stone-200 hover:border-stone-700">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+        </svg>
+        Decode (Extract Text)
+      </button>
+      <div class="ml-auto hidden md:flex items-center gap-2 text-xs text-stone-500 font-mono">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+        </svg>
+        100% Local Processing — Zero Server Uploads
+      </div>
+    </div>
+
+    <!-- ==================== ENCODE SECTION ==================== -->
+    <section id="panel-encode" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Controls Card -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="rounded-2xl border border-stone-800 bg-stone-900/80 p-5 space-y-5 shadow-lg">
+            <!-- Step 1: Image Input -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-sm font-semibold text-stone-200">1. Cover Image</label>
+                <button id="btn-sample-img" type="button" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-colors">
+                  Load Sample Image
+                </button>
+              </div>
+              <label for="encode-file-input" class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-stone-700 hover:border-orange-500/60 rounded-xl cursor-pointer bg-stone-950/50 hover:bg-stone-950/80 transition-all px-4 text-center">
+                <svg class="w-7 h-7 text-stone-400 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                </svg>
+                <span id="encode-file-label" class="text-xs text-stone-300 font-medium">Upload PNG, JPEG, or BMP</span>
+                <span class="text-[11px] text-stone-500 mt-0.5">Output is always lossless PNG</span>
+                <input id="encode-file-input" type="file" accept="image/png,image/jpeg,image/bmp,image/webp" class="hidden" />
+              </label>
+            </div>
+
+            <!-- Live Metrics -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="rounded-xl bg-stone-950/70 border border-stone-800 p-2.5">
+                <div class="text-[10px] font-mono uppercase text-stone-500">Dimensions</div>
+                <div id="metric-dims" class="text-xs sm:text-sm font-mono font-semibold text-stone-200 mt-0.5">—</div>
+              </div>
+              <div class="rounded-xl bg-stone-950/70 border border-stone-800 p-2.5">
+                <div class="text-[10px] font-mono uppercase text-stone-500">Max Capacity</div>
+                <div id="metric-cap" class="text-xs sm:text-sm font-mono font-semibold text-emerald-400 mt-0.5">—</div>
+              </div>
+              <div class="rounded-xl bg-stone-950/70 border border-stone-800 p-2.5">
+                <div class="text-[10px] font-mono uppercase text-stone-500">Used Bytes</div>
+                <div id="metric-used" class="text-xs sm:text-sm font-mono font-semibold text-amber-400 mt-0.5">0 B</div>
+              </div>
+            </div>
+
+            <!-- Step 2: Secret Message -->
+            <div>
+              <label for="secret-message" class="block text-sm font-semibold text-stone-200 mb-2">2. Secret Message</label>
+              <textarea id="secret-message" rows="4" placeholder="Type your confidential message here..." class="w-full rounded-xl bg-stone-950 border border-stone-700 focus:border-orange-500 focus:ring-1 focus:ring-orange-500 text-sm text-stone-100 placeholder-stone-500 p-3 font-mono outline-none resize-y"></textarea>
+            </div>
+
+            <!-- Step 3: Optional Password -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="encode-password" class="text-sm font-semibold text-stone-200">3. Password / Key <span class="text-xs font-normal text-stone-500">(optional XOR)</span></label>
+                <span class="text-[10px] font-mono text-emerald-400/80">Encrypts before embedding</span>
+              </div>
+              <input id="encode-password" type="password" placeholder="Leave blank for plain LSB embedding" class="w-full rounded-xl bg-stone-950 border border-stone-700 focus:border-orange-500 focus:ring-1 focus:ring-orange-500 text-sm text-stone-100 placeholder-stone-500 px-3 py-2.5 font-mono outline-none" />
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button id="btn-encode" type="button" class="flex-1 px-4 py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 hover:from-orange-400 hover:via-amber-400 hover:to-emerald-400 text-stone-950 shadow-lg shadow-orange-500/20 transition-all flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Hide Message &amp; Download PNG
+              </button>
+            </div>
+
+            <button id="btn-quick-test-decode" type="button" class="hidden w-full px-4 py-2.5 rounded-xl font-mono text-xs bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20 transition-all">
+              → Open in Decode Tab to Verify
+            </button>
+          </div>
+        </div>
+
+        <!-- Visual Comparison Card -->
+        <div class="lg:col-span-7">
+          <div class="rounded-2xl border border-stone-800 bg-stone-900/80 p-5 h-full flex flex-col shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 class="text-sm font-semibold text-stone-200">Side-by-Side Visual Comparison</h2>
+
+              <!-- Visualize LSB Difference Toggle -->
+              <label class="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-1.5 rounded-lg bg-stone-950 border border-stone-800">
+                <input id="toggle-diff" type="checkbox" class="sr-only peer" />
+                <div class="w-8 h-4 bg-stone-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all relative peer-checked:bg-orange-500"></div>
+                <span class="text-xs font-mono text-stone-300">Visualize LSB Difference</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+              <!-- Original Canvas -->
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between text-xs font-mono text-stone-400">
+                  <span>ORIGINAL IMAGE</span>
+                  <span id="orig-status" class="text-stone-500">No image</span>
+                </div>
+                <div class="relative rounded-xl overflow-hidden border border-stone-800 canvas-checker min-h-[220px] flex items-center justify-center">
+                  <canvas id="canvas-original" class="max-w-full max-h-[360px] w-auto h-auto object-contain hidden"></canvas>
+                  <p id="orig-placeholder" class="text-xs text-stone-500 px-4 text-center">Upload an image or click <strong class="text-amber-400">Load Sample Image</strong></p>
+                </div>
+              </div>
+
+              <!-- Stego / Diff Canvas -->
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between text-xs font-mono text-stone-400">
+                  <span id="stego-label">STEGO IMAGE</span>
+                  <span id="stego-status" class="text-stone-500">Waiting</span>
+                </div>
+                <div class="relative rounded-xl overflow-hidden border border-stone-800 canvas-checker min-h-[220px] flex items-center justify-center">
+                  <canvas id="canvas-stego" class="max-w-full max-h-[360px] w-auto h-auto object-contain hidden"></canvas>
+                  <canvas id="canvas-diff" class="max-w-full max-h-[360px] w-auto h-auto object-contain hidden"></canvas>
+                  <p id="stego-placeholder" class="text-xs text-stone-500 px-4 text-center">Encoded stego image will appear here</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Diff stats strip -->
+            <div id="diff-info" class="hidden mt-4 p-3 rounded-xl bg-stone-950/70 border border-stone-800 text-xs font-mono text-stone-400 flex flex-wrap items-center justify-between gap-2">
+              <span id="diff-stats-text">Modified pixels highlighted in <span class="text-amber-400 font-bold">amber/bright yellow</span> (amplified for demo visibility).</span>
+              <span id="diff-bits-count" class="text-emerald-400 font-semibold"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== DECODE SECTION ==================== -->
+    <section id="panel-decode" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Decode Controls -->
+        <div class="lg:col-span-5">
+          <div class="rounded-2xl border border-stone-800 bg-stone-900/80 p-5 space-y-5 shadow-lg">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-sm font-semibold text-stone-200">1. Stego Image (PNG)</label>
+                <button id="btn-use-encoded" type="button" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                  Use Just-Encoded Image
+                </button>
+              </div>
+              <label for="decode-file-input" class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-stone-700 hover:border-emerald-500/60 rounded-xl cursor-pointer bg-stone-950/50 hover:bg-stone-950/80 transition-all px-4 text-center">
+                <svg class="w-7 h-7 text-stone-400 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                </svg>
+                <span id="decode-file-label" class="text-xs text-stone-300 font-medium">Upload Stego PNG Image</span>
+                <span class="text-[11px] text-stone-500 mt-0.5">JPEG compression destroys LSB data</span>
+                <input id="decode-file-input" type="file" accept="image/png,image/bmp" class="hidden" />
+              </label>
+            </div>
+
+            <div>
+              <label for="decode-password" class="block text-sm font-semibold text-stone-200 mb-1.5">2. Password / Key <span class="text-xs font-normal text-stone-500">(if used during encoding)</span></label>
+              <input id="decode-password" type="password" placeholder="Enter password to decrypt" class="w-full rounded-xl bg-stone-950 border border-stone-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-sm text-stone-100 placeholder-stone-500 px-3 py-2.5 font-mono outline-none" />
+            </div>
+
+            <button id="btn-decode" type="button" class="w-full px-4 py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-emerald-500 via-amber-500 to-orange-500 hover:from-emerald-400 hover:via-amber-400 hover:to-orange-400 text-stone-950 shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              Extract Secret Message
+            </button>
+
+            <!-- Preview -->
+            <div class="rounded-xl overflow-hidden border border-stone-800 canvas-checker min-h-[140px] flex items-center justify-center">
+              <canvas id="canvas-decode" class="max-w-full max-h-[200px] w-auto h-auto object-contain hidden"></canvas>
+              <p id="decode-placeholder" class="text-xs text-stone-500 px-4 text-center">No stego image loaded</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extracted Output Card -->
+        <div class="lg:col-span-7">
+          <div class="rounded-2xl border border-stone-800 bg-stone-900/80 p-5 h-full flex flex-col shadow-lg">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-stone-200">Extracted Secret Message</h2>
+              <button id="btn-copy-decoded" type="button" class="hidden text-xs font-mono px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 transition-colors">
+                Copy Text
+              </button>
+            </div>
+
+            <!-- Status Banner -->
+            <div id="decode-alert" class="hidden mb-3 rounded-xl px-4 py-3 text-xs font-mono border"></div>
+
+            <textarea id="decoded-output" readonly rows="10" placeholder="Your extracted hidden message will appear here..." class="flex-1 w-full rounded-xl bg-stone-950 border border-stone-800 text-sm text-emerald-300 placeholder-stone-600 p-4 font-mono outline-none resize-none"></textarea>
+
+            <div id="decode-meta" class="hidden mt-3 pt-3 border-t border-stone-800 flex flex-wrap gap-x-6 gap-y-1 text-xs font-mono text-stone-400">
+              <span>Signature: <strong class="text-emerald-400">STEG (Valid)</strong></span>
+              <span>Encryption: <strong id="meta-enc" class="text-amber-400">None</strong></span>
+              <span>Payload Size: <strong id="meta-size" class="text-stone-200">0 B</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-stone-800/90 bg-stone-950/75 mt-10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500">
+      <span>StegoLab — Image Steganography Demo</span>
+      <span class="font-mono text-stone-400">Made by <strong class="text-amber-400">Subhan</strong></span>
+    </div>
+  </footer>
+
+  <!-- Client-Side Steganography Logic -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Protocol Constants
+      const MAGIC = [0x53, 0x54, 0x45, 0x47]; // "STEG"
+      const FLAG_XOR = 0x01;
+      const HEADER_BYTES = 9; // 4 magic + 1 flag + 4 UInt32 length
+
+      // DOM Elements
+      const toastContainer = document.getElementById('toast-container');
+      const tabEncode = document.getElementById('tab-encode');
+      const tabDecode = document.getElementById('tab-decode');
+      const panelEncode = document.getElementById('panel-encode');
+      const panelDecode = document.getElementById('panel-decode');
+
+      const toggleExplainer = document.getElementById('toggle-explainer');
+      const explainerBody = document.getElementById('explainer-body');
+      const explainerChevron = document.getElementById('explainer-chevron');
+
+      const encodeFileInput = document.getElementById('encode-file-input');
+      const encodeFileLabel = document.getElementById('encode-file-label');
+      const btnSampleImg = document.getElementById('btn-sample-img');
+      const secretMessageEl = document.getElementById('secret-message');
+      const encodePasswordEl = document.getElementById('encode-password');
+      const btnEncode = document.getElementById('btn-encode');
+      const btnQuickTestDecode = document.getElementById('btn-quick-test-decode');
+
+      const metricDims = document.getElementById('metric-dims');
+      const metricCap = document.getElementById('metric-cap');
+      const metricUsed = document.getElementById('metric-used');
+
+      const canvasOriginal = document.getElementById('canvas-original');
+      const canvasStego = document.getElementById('canvas-stego');
+      const canvasDiff = document.getElementById('canvas-diff');
+      const origPlaceholder = document.getElementById('orig-placeholder');
+      const stegoPlaceholder = document.getElementById('stego-placeholder');
+      const origStatus = document.getElementById('orig-status');
+      const stegoStatus = document.getElementById('stego-status');
+      const stegoLabel = document.getElementById('stego-label');
+      const toggleDiff = document.getElementById('toggle-diff');
+      const diffInfo = document.getElementById('diff-info');
+      const diffBitsCount = document.getElementById('diff-bits-count');
+
+      const decodeFileInput = document.getElementById('decode-file-input');
+      const decodeFileLabel = document.getElementById('decode-file-label');
+      const btnUseEncoded = document.getElementById('btn-use-encoded');
+      const decodePasswordEl = document.getElementById('decode-password');
+      const btnDecode = document.getElementById('btn-decode');
+      const canvasDecode = document.getElementById('canvas-decode');
+      const decodePlaceholder = document.getElementById('decode-placeholder');
+      const decodeAlert = document.getElementById('decode-alert');
+      const decodedOutput = document.getElementById('decoded-output');
+      const decodeMeta = document.getElementById('decode-meta');
+      const metaEnc = document.getElementById('meta-enc');
+      const metaSize = document.getElementById('meta-size');
+      const btnCopyDecoded = document.getElementById('btn-copy-decoded');
+
+      // App State
+      let coverLoaded = false;
+      let stegoDataUrl = null;
+      let maxPayloadBytes = 0;
+
+      // Utility: Show Toast Notification
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'border-amber-500/40 bg-stone-900 text-amber-200',
+          success: 'border-emerald-500/40 bg-stone-900 text-emerald-200',
+          error: 'border-orange-500/50 bg-stone-900 text-orange-200',
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto rounded-xl border px-4 py-3 text-xs font-mono shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(-6px)';
+          setTimeout(() => toast.remove(), 300);
+        }, 3200);
+      }
+
+      // Utility: Format Bytes
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      // Utility: XOR Cipher (Symmetric)
+      function xorBytes(dataBytes, keyString) {
+        const encoder = new TextEncoder();
+        const keyBytes = encoder.encode(keyString);
+        const out = new Uint8Array(dataBytes.length);
+        for (let i = 0; i < dataBytes.length; i++) {
+          out[i] = dataBytes[i] ^ keyBytes[i % keyBytes.length];
+        }
+        return out;
+      }
+
+      // Tab Switching
+      function switchTab(mode) {
+        const isEncode = mode === 'encode';
+        panelEncode.classList.toggle('hidden', !isEncode);
+        panelDecode.classList.toggle('hidden', isEncode);
+
+        if (isEncode) {
+          tabEncode.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2 bg-orange-500/15 text-orange-300 border border-orange-500/40 shadow-sm';
+          tabDecode.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2 bg-stone-900 text-stone-400 border border-stone-800 hover:text-stone-200 hover:border-stone-700';
+        } else {
+          tabDecode.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-sm';
+          tabEncode.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2 bg-stone-900 text-stone-400 border border-stone-800 hover:text-stone-200 hover:border-stone-700';
+        }
+      }
+
+      tabEncode.addEventListener('click', () => switchTab('encode'));
+      tabDecode.addEventListener('click', () => switchTab('decode'));
+
+      // Collapsible Explainer
+      toggleExplainer.addEventListener('click', () => {
+        const isHidden = explainerBody.classList.toggle('hidden');
+        explainerChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+
+      // Update live used bytes metric
+      function updateUsedMetric() {
+        const encoder = new TextEncoder();
+        const len = encoder.encode(secretMessageEl.value).length;
+        metricUsed.textContent = `${len} B`;
+        if (coverLoaded && len > maxPayloadBytes) {
+          metricUsed.classList.remove('text-amber-400');
+          metricUsed.classList.add('text-orange-500');
+        } else {
+          metricUsed.classList.add('text-amber-400');
+          metricUsed.classList.remove('text-orange-500');
+        }
+      }
+      secretMessageEl.addEventListener('input', updateUsedMetric);
+
+      // Update cover image metrics
+      function finalizeCoverLoad(labelText) {
+        const w = canvasOriginal.width;
+        const h = canvasOriginal.height;
+        const totalRgbBits = w * h * 3;
+        const totalBytes = Math.floor(totalRgbBits / 8);
+        maxPayloadBytes = Math.max(0, totalBytes - HEADER_BYTES);
+
+        coverLoaded = true;
+        origPlaceholder.classList.add('hidden');
+        canvasOriginal.classList.remove('hidden');
+        origStatus.textContent = 'Ready';
+        origStatus.className = 'text-emerald-400';
+        encodeFileLabel.textContent = labelText;
+
+        metricDims.textContent = `${w}×${h}`;
+        metricCap.textContent = formatBytes(maxPayloadBytes);
+        updateUsedMetric();
+      }
+
+      // Generate a crisp built-in sample image on Canvas
+      btnSampleImg.addEventListener('click', () => {
+        const w = 640;
+        const h = 400;
+        canvasOriginal.width = w;
+        canvasOriginal.height = h;
+        const ctx = canvasOriginal.getContext('2d');
+
+        // Rich warm orange, amber, and emerald gradient background (no navy/blue)
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, '#1c1917');
+        grad.addColorStop(0.5, '#7c2d12');
+        grad.addColorStop(1, '#064e3b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle grid pattern
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 32) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += 32) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // Geometric circles for color variation
+        const drawGlow = (cx, cy, r, color) => {
+          const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+          rg.addColorStop(0, color);
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        };
+        drawGlow(180, 150, 130, 'rgba(249, 115, 22, 0.45)');
+        drawGlow(460, 260, 150, 'rgba(16, 185, 129, 0.4)');
+
+        // Center badge text
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.font = 'bold 34px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('StegoLab Demo Canvas', w / 2, h / 2 - 10);
+
+        ctx.fillStyle = 'rgba(231, 229, 228, 0.9)';
+        ctx.font = '16px "JetBrains Mono", monospace';
+        ctx.fillText('640x400 • RGB LSB Cover Image', w / 2, h / 2 + 24);
+
+        finalizeCoverLoad('sample-cyber-canvas.png');
+        showToast('Sample cover image loaded! Ready to encode.', 'success');
+      });
+
+      // Load user image onto canvas
+      function loadImageFileToCanvas(file, targetCanvas, onSuccess) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            targetCanvas.width = img.width;
+            targetCanvas.height = img.height;
+            const ctx = targetCanvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            onSuccess();
+          };
+          img.onerror = () => showToast('Failed to load image file.', 'error');
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      encodeFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        loadImageFileToCanvas(file, canvasOriginal, () => {
+          finalizeCoverLoad(file.name);
+          showToast(`Loaded "${file.name}"`, 'info');
+        });
+      });
+
+      // Toggle LSB Difference View
+      function applyStegoView() {
+        if (!stegoDataUrl) return;
+        const showDiff = toggleDiff.checked;
+        canvasStego.classList.toggle('hidden', showDiff);
+        canvasDiff.classList.toggle('hidden', !showDiff);
+        stegoLabel.textContent = showDiff ? 'LSB DIFFERENCE MAP (AMPLIFIED)' : 'STEGO IMAGE';
+        diffInfo.classList.toggle('hidden', !showDiff);
+      }
+      toggleDiff.addEventListener('change', applyStegoView);
+
+      // ENCODE: Embed LSB message
+      btnEncode.addEventListener('click', () => {
+        try {
+          if (!coverLoaded) {
+            showToast('Please upload an image or click "Load Sample Image" first.', 'error');
+            return;
+          }
+          const message = secretMessageEl.value;
+          if (!message) {
+            showToast('Please enter a secret message to hide.', 'error');
+            return;
+          }
+
+          const password = encodePasswordEl.value;
+          const encoder = new TextEncoder();
+          let payload = encoder.encode(message);
+          let flags = 0x00;
+
+          if (password.length > 0) {
+            payload = xorBytes(payload, password);
+            flags |= FLAG_XOR;
+          }
+
+          if (payload.length > maxPayloadBytes) {
+            showToast(`Message too large! Max capacity is ${formatBytes(maxPayloadBytes)}.`, 'error');
+            return;
+          }
+
+          // Build frame: MAGIC (4) + FLAGS (1) + LENGTH (4 BE) + PAYLOAD
+          const frame = new Uint8Array(HEADER_BYTES + payload.length);
+          frame.set(MAGIC, 0);
+          frame[4] = flags;
+          const view = new DataView(frame.buffer);
+          view.setUint32(5, payload.length, false);
+          frame.set(payload, HEADER_BYTES);
+
+          // Get Original ImageData
+          const w = canvasOriginal.width;
+          const h = canvasOriginal.height;
+          const origCtx = canvasOriginal.getContext('2d', { willReadFrequently: true });
+          const origImageData = origCtx.getImageData(0, 0, w, h);
+          const stegoData = new Uint8ClampedArray(origImageData.data);
+          const diffData = new Uint8ClampedArray(origImageData.data.length);
+
+          // Pre-fill diff canvas as dark warm neutral background
+          for (let i = 0; i < diffData.length; i += 4) {
+            diffData[i] = 24;
+            diffData[i + 1] = 20;
+            diffData[i + 2] = 16;
+            diffData[i + 3] = 255;
+          }
+
+          // Embed bits into RGB channels (skip Alpha)
+          let bitIndex = 0;
+          const totalBits = frame.length * 8;
+          let modifiedBitsCount = 0;
+
+          for (let i = 0; i < stegoData.length && bitIndex < totalBits; i += 4) {
+            let pixelChanged = false;
+            for (let c = 0; c < 3 && bitIndex < totalBits; c++) {
+              const byteIdx = Math.floor(bitIndex / 8);
+              const bitOffset = 7 - (bitIndex % 8);
+              const secretBit = (frame[byteIdx] >> bitOffset) & 1;
+
+              const oldVal = stegoData[i + c];
+              const newVal = (oldVal & 0xFE) | secretBit;
+              stegoData[i + c] = newVal;
+
+              if (oldVal !== newVal) {
+                modifiedBitsCount++;
+                pixelChanged = true;
+              }
+              bitIndex++;
+            }
+            if (pixelChanged) {
+              // Highlight changed pixel brightly in Amber/Yellow
+              diffData[i] = 250;
+              diffData[i + 1] = 190;
+              diffData[i + 2] = 20;
+              diffData[i + 3] = 255;
+            }
+          }
+
+          // Draw Stego Image
+          canvasStego.width = w;
+          canvasStego.height = h;
+          const stegoCtx = canvasStego.getContext('2d');
+          stegoCtx.putImageData(new ImageData(stegoData, w, h), 0, 0);
+
+          // Draw Diff Map Image
+          canvasDiff.width = w;
+          canvasDiff.height = h;
+          const diffCtx = canvasDiff.getContext('2d');
+          diffCtx.putImageData(new ImageData(diffData, w, h), 0, 0);
+
+          stegoPlaceholder.classList.add('hidden');
+          stegoStatus.textContent = 'Encoded';
+          stegoStatus.className = 'text-emerald-400';
+          diffBitsCount.textContent = `${modifiedBitsCount} bits flipped / ${totalBits} embedded`;
+
+          // Save PNG data URL for instant decode test & download
+          stegoDataUrl = canvasStego.toDataURL('image/png');
+          btnUseEncoded.disabled = false;
+          btnQuickTestDecode.classList.remove('hidden');
+
+          applyStegoView();
+
+          // Trigger automatic PNG download
+          const a = document.createElement('a');
+          a.href = stegoDataUrl;
+          a.download = 'stego-secret.png';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+
+          showToast('Message hidden! Lossless PNG downloaded.', 'success');
+        } catch (err) {
+          showToast(`Encoding error: ${err.message}`, 'error');
+        }
+      });
+
+      // Quick button to jump to Decode tab with just-encoded image
+      function loadJustEncodedIntoDecode() {
+        if (!stegoDataUrl) return;
+        const img = new Image();
+        img.onload = () => {
+          canvasDecode.width = img.width;
+          canvasDecode.height = img.height;
+          canvasDecode.getContext('2d').drawImage(img, 0, 0);
+          decodePlaceholder.classList.add('hidden');
+          canvasDecode.classList.remove('hidden');
+          decodeFileLabel.textContent = 'just-encoded-stego.png';
+          showToast('Loaded just-encoded stego image for verification.', 'info');
+        };
+        img.src = stegoDataUrl;
+      }
+
+      btnQuickTestDecode.addEventListener('click', () => {
+        switchTab('decode');
+        loadJustEncodedIntoDecode();
+      });
+
+      btnUseEncoded.addEventListener('click', loadJustEncodedIntoDecode);
+
+      // Decode File Upload
+      decodeFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        loadImageFileToCanvas(file, canvasDecode, () => {
+          decodePlaceholder.classList.add('hidden');
+          canvasDecode.classList.remove('hidden');
+          decodeFileLabel.textContent = file.name;
+          showToast(`Loaded "${file.name}" for decoding.`, 'info');
+        });
+      });
+
+      // Show decode status banner
+      function setDecodeAlert(msg, type) {
+        decodeAlert.classList.remove('hidden', 'border-orange-500/40', 'bg-orange-950/30', 'text-orange-300', 'border-emerald-500/40', 'bg-emerald-950/30', 'text-emerald-300');
+        if (type === 'error') {
+          decodeAlert.classList.add('border-orange-500/40', 'bg-orange-950/30', 'text-orange-300');
+        } else {
+          decodeAlert.classList.add('border-emerald-500/40', 'bg-emerald-950/30', 'text-emerald-300');
+        }
+        decodeAlert.textContent = msg;
+      }
+
+      // DECODE: Extract LSB message
+      btnDecode.addEventListener('click', () => {
+        try {
+          if (canvasDecode.classList.contains('hidden') || canvasDecode.width === 0) {
+            setDecodeAlert('Please upload a stego PNG image or click "Use Just-Encoded Image".', 'error');
+            return;
+          }
+
+          const ctx = canvasDecode.getContext('2d', { willReadFrequently: true });
+          const { data, width, height } = ctx.getImageData(0, 0, canvasDecode.width, canvasDecode.height);
+          const totalCapacityBytes = Math.floor((width * height * 3) / 8);
+
+          // Helper to read N bytes starting at bitOffset 0
+          const readBytes = (count) => {
+            const out = new Uint8Array(count);
+            let bitIndex = 0;
+            const limit = count * 8;
+            for (let i = 0; i < data.length && bitIndex < limit; i += 4) {
+              for (let c = 0; c < 3 && bitIndex < limit; c++) {
+                const bit = data[i + c] & 1;
+                const byteIdx = Math.floor(bitIndex / 8);
+                out[byteIdx] = (out[byteIdx] << 1) | bit;
+                bitIndex++;
+              }
+            }
+            return out;
+          };
+
+          if (totalCapacityBytes < HEADER_BYTES) {
+            throw new Error('Image is too small to contain a valid StegoLab header.');
+          }
+
+          const header = readBytes(HEADER_BYTES);
+          for (let m = 0; m < 4; m++) {
+            if (header[m] !== MAGIC[m]) {
+              decodedOutput.value = '';
+              decodeMeta.classList.add('hidden');
+              btnCopyDecoded.classList.add('hidden');
+              setDecodeAlert('No valid StegoLab hidden message found (invalid signature). Ensure the image is an unmodified PNG.', 'error');
+              return;
+            }
+          }
+
+          const flags = header[4];
+          const isEncrypted = (flags & FLAG_XOR) !== 0;
+          const view = new DataView(header.buffer);
+          const payloadLen = view.getUint32(5, false);
+
+          if (payloadLen <= 0 || HEADER_BYTES + payloadLen > totalCapacityBytes) {
+            setDecodeAlert('Corrupted stego header or invalid payload length.', 'error');
+            return;
+          }
+
+          const fullFrame = readBytes(HEADER_BYTES + payloadLen);
+          let payload = fullFrame.slice(HEADER_BYTES);
+
+          const password = decodePasswordEl.value;
+          if (isEncrypted) {
+            if (!password) {
+              decodedOutput.value = '';
+              decodeMeta.classList.add('hidden');
+              btnCopyDecoded.classList.add('hidden');
+              setDecodeAlert('This message is XOR password-protected. Please enter the password to decrypt.', 'error');
+              return;
+            }
+            payload = xorBytes(payload, password);
+          }
+
+          // Strict UTF-8 decode to help catch wrong passwords cleanly
+          const decoder = new TextDecoder('utf-8', { fatal: isEncrypted });
+          let text;
+          try {
+            text = decoder.decode(payload);
+          } catch (e) {
+            decodedOutput.value = '';
+            decodeMeta.classList.add('hidden');
+            btnCopyDecoded.classList.add('hidden');
+            setDecodeAlert('Decryption failed: Wrong password (invalid UTF-8 output).', 'error');
+            return;
+          }
+
+          decodedOutput.value = text;
+          metaEnc.textContent = isEncrypted ? 'XOR Protected' : 'None (Plain LSB)';
+          metaSize.textContent = formatBytes(payloadLen);
+          decodeMeta.classList.remove('hidden');
+          btnCopyDecoded.classList.remove('hidden');
+          setDecodeAlert('Secret message extracted successfully!', 'success');
+          showToast('Hidden message revealed!', 'success');
+        } catch (err) {
+          setDecodeAlert(`Extraction error: ${err.message}`, 'error');
+        }
+      });
+
+      // Copy decoded text using execCommand for iframe compatibility
+      btnCopyDecoded.addEventListener('click', () => {
+        decodedOutput.select();
+        try {
+          document.execCommand('copy');
+          showToast('Extracted text copied to clipboard!', 'success');
+        } catch (e) {
+          showToast('Could not copy text automatically.', 'error');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
